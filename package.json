@@ -45,7 +45,7 @@
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
     "@prettier/plugin-xml": "^3.4.2",
-    "@types/chrome": "^0.3.9",
+    "@types/chrome": "^0.3.10",
     "cspell": "^10.7.0",
     "eslint": "^10.16.0",
     "eslint-config": "^0.3.0",
