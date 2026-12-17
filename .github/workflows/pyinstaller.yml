@@ -454,6 +454,22 @@ jobs:
           - os: 'windows-11-arm'
             dist_path: 'dist/*.exe'
             suffix: 'win-arm64'
+  call-build-macos-pkg:
+    name: 'Build macOS package'
+    needs: build
+    permissions:
+      attestations: 'write'
+      contents: 'write'
+      id-token: 'write'
+    uses: $/.github/workflows/macos-pkg.yml
+  call-build-windows-installer:
+    name: 'Build Windows installer'
+    needs: build
+    permissions:
+      attestations: 'write'
+      contents: 'write'
+      id-token: 'write'
+    uses: $/.github/workflows/windows-installer.yml
   release-assets:
     concurrency:
       group: release-assets-${{ github.ref }}
