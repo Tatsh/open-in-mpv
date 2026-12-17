@@ -11,16 +11,11 @@ jobs:
         uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         with:
           persist-credentials: false
-      - name: 'Download PyInstaller artifact (ARM64)'
+      - name: 'Download PyInstaller artifact (universal2)'
         uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
         with:
-          name: open-in-mpv-binaries-mac-arm64
-          path: dist/arm64
-      - name: 'Download PyInstaller artifact (x86_64)'
-        uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
-        with:
-          name: open-in-mpv-binaries-mac-x86_64
-          path: dist/x86_64
+          name: open-in-mpv-binaries-mac-universal2
+          path: dist/universal
       - name: 'Install yq'
         run: 'pipx install yq'
       - name: 'Install uv'
@@ -30,13 +25,9 @@ jobs:
       - name: 'Create pkg structure'
         run: |
           version=$(tomlq -r .project.version pyproject.toml)
-          mkdir -p pkg/arm64/scripts pkg/x86_64/scripts
-          mkdir -p pkg/arm64/payload/usr/local/bin
-          mkdir -p pkg/x86_64/payload/usr/local/bin
-          cp dist/arm64/* pkg/arm64/payload/usr/local/bin/
-          cp dist/x86_64/* pkg/x86_64/payload/usr/local/bin/
-          chmod +x pkg/arm64/payload/usr/local/bin/*
-          chmod +x pkg/x86_64/payload/usr/local/bin/*
+          mkdir -p pkg/universal/scripts pkg/universal/payload/usr/local/bin
+          cp dist/universal/* pkg/universal/payload/usr/local/bin/
+          chmod +x pkg/universal/payload/usr/local/bin/*
           cat > pkg/postinstall <<'EOF'
           #!/bin/bash
           # Post-installation script for open-in-mpv.
@@ -49,34 +40,25 @@ jobs:
           fi
           exit 0
           EOF
-          # Copy the postinstall script to both architecture directories.
-          cp pkg/postinstall pkg/arm64/scripts/postinstall
-          cp pkg/postinstall pkg/x86_64/scripts/postinstall
-          # Make scripts executable.
-          chmod +x pkg/arm64/scripts/postinstall
-          chmod +x pkg/x86_64/scripts/postinstall
+          cp pkg/postinstall pkg/universal/scripts/postinstall
+          chmod +x pkg/universal/scripts/postinstall
           echo "PKG_VERSION=${version}" >> "$GITHUB_ENV"
-      - name: 'Build pkg installers'
+      - name: 'Build pkg installer'
         run: |
-          # Function to create distribution XML and build the pkg.
-          build_pkg() {
-            local arch=$1
-            local component_pkg="open-in-mpv-${arch}-component.pkg"
-            # Build the component package.
-            pkgbuild --root "pkg/${arch}/payload" \
-              --scripts "pkg/${arch}/scripts" \
-              --identifier sh.tat.open-in-mpv \
-              --version "${PKG_VERSION}" \
-              --install-location / \
-              "pkg/${component_pkg}"
-            # Create the distribution XML.
-            cat > "pkg/${arch}-distribution.xml" <<EOF
+          component_pkg='open-in-mpv-component.pkg'
+          pkgbuild --root pkg/universal/payload \
+            --scripts pkg/universal/scripts \
+            --identifier sh.tat.open-in-mpv \
+            --version "${PKG_VERSION}" \
+            --install-location / \
+            "pkg/${component_pkg}"
+          cat > pkg/distribution.xml <<EOF
           <?xml version="1.0" encoding="utf-8"?>
           <installer-gui-script minSpecVersion="1">
             <title>open-in-mpv</title>
             <organization>sh.tat</organization>
             <domains enable_localSystem="true"/>
-            <options customize="never" require-scripts="false" hostArchitectures="${arch}"/>
+            <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
             <pkg-ref id="sh.tat.open-in-mpv"/>
             <choices-outline>
               <line choice="default">
@@ -90,30 +72,21 @@ jobs:
             <pkg-ref id="sh.tat.open-in-mpv" version="${PKG_VERSION}" onConclusion="none">${component_pkg}</pkg-ref>
           </installer-gui-script>
           EOF
-            # Build the product archive.
-            productbuild --distribution "pkg/${arch}-distribution.xml" \
-              --package-path pkg \
-              --version "${PKG_VERSION}" \
-              "open-in-mpv-${PKG_VERSION}-${arch}.pkg"
-          }
-          # Build both architectures.
-          build_pkg arm64
-          build_pkg x86_64
+          productbuild --distribution pkg/distribution.xml \
+            --package-path pkg \
+            --version "${PKG_VERSION}" \
+            "open-in-mpv-${PKG_VERSION}-universal.pkg"
       - name: 'Upload pkg artifacts'
         uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         with:
           if-no-files-found: error
-          name: open-in-mpv-pkg-installers
+          name: open-in-mpv-pkg-installer
           path: |
             open-in-mpv-*.pkg
-      - name: 'Attest ARM64 pkg'
+      - name: 'Attest pkg'
         uses: 'actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8'
         with:
-          subject-path: 'open-in-mpv-*-arm64.pkg'
-      - name: 'Attest x86_64 pkg'
-        uses: 'actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8'
-        with:
-          subject-path: 'open-in-mpv-*-x86_64.pkg'
+          subject-path: 'open-in-mpv-*-universal.pkg'
       - env:
           GH_REPO: '${{ github.repository }}'
           GH_TOKEN: '${{ github.token }}'
