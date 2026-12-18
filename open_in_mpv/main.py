@@ -210,11 +210,11 @@ class CustomHelp(click.Command):
 @click.option('-d', '--debug', help='Enable debug logging.', is_flag=True)
 @click.version_option(VERSION, '-V', '--version', message='%(version)s')
 def main(
-        chrome_url: str,  # ruff: ignore[unused-function-argument]
+        chrome_url: str,  # ruff: ignore[unused-function-parameter]
         message: BinaryIO,
         *,
         debug: bool = False) -> None:
-    """Open a URL in mpv; read a 4-byte length prefix and JSON message from standard input."""  # ruff:ignore[docstring-missing-exception]
+    """Open a URL in mpv; read a 4-byte length prefix and JSON message from standard input."""  # ruff:ignore[undocumented-raised-exception]
     input_json = request(message)
     debug = input_json.get('debug', debug)
     single: bool = input_json.get('single', True)
